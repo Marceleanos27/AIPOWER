@@ -1,0 +1,515 @@
+ <!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GRANDEN – AI Asistent</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap');
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Poppins', sans-serif;
+    }
+
+    #chatbot-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      width: 360px;
+      max-height: 500px;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: all 0.4s ease;
+      z-index: 9999;
+      box-sizing: border-box;
+    }
+
+    #chatbot-container.closed {
+      max-height: 50px;
+      width: 220px;
+      border-radius: 50px;
+    }
+
+    #chatbot-header {
+      background: linear-gradient(135deg, #8b0000, #ff1e56);
+      color: white;
+      padding: 7px 20px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 1.05em;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    #toggle-icon {
+      font-size: 1.5em;
+      transition: transform 0.3s ease;
+    }
+
+    #chatbot-container:not(.closed) #toggle-icon {
+      transform: rotate(45deg);
+    }
+
+    #chatbot-container.closed #chatbot-body {
+      display: none;
+    }
+
+    #chatbot-body {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      background: #f9f9f9;
+      height: 450px;
+      justify-content: space-between;
+      box-sizing: border-box;
+    }
+
+    #chat-messages {
+      flex-grow: 1;
+      overflow-y: auto;
+      padding-right: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .message {
+      padding: 10px 14px;
+      border-radius: 12px;
+      max-width: 75%;
+      font-size: 0.95em;
+      line-height: 1.4;
+    }
+
+    .message.user {
+      align-self: flex-end;
+      background: #ffe3e8;
+      color: #7c0a0a;
+    }
+
+    .message.bot {
+      align-self: flex-start;
+      background: #eeeeee;
+      color: #333;
+    }
+
+    #input-area {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 0;
+      flex-shrink: 0;
+    }
+
+    #user-input {
+      width: 100%;
+      resize: none;
+      height: 60px;
+      padding: 10px 12px;
+      font-size: 1em;
+      border-radius: 10px;
+      border: 1.5px solid #ccc;
+      font-family: 'Poppins', sans-serif;
+      box-sizing: border-box;
+    }
+
+    button {
+      background: linear-gradient(to right, #ff1e56, #8b0000);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 1em;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.3s ease;
+      box-sizing: border-box;
+    }
+
+    button:hover {
+      background: linear-gradient(to right, #8b0000, #ff1e56);
+    }
+  </style>
+</head>
+<body>
+  <div id="chatbot-container" class="closed">
+    <div id="chatbot-header" onclick="toggleChatbot()">🤖 GRANDEN Bot <span id="toggle-icon">+</span></div>
+    <div id="chatbot-body">
+      <div id="chat-messages">
+        <div class="message bot">
+          <strong>GRANDEN:</strong> Vítaj! Som GRANDEN AI, tvoj osobný digitálny pomocník. Ako ti dnes môžem pomôcť? 🔥
+        </div>
+      </div>
+      <div id="input-area">
+        <textarea id="user-input" placeholder="Napíš mi otázku..."></textarea>
+        <button onclick="sendMessage()">Odoslať správu</button>
+      </div>
+    </div>
+  </div>
+
+
+
+
+  
+<script src="database.js"></script>
+
+  <script>
+    let chatHistory = [
+      {
+        role: "system",
+        content: "Si skúsený a empatický AI asistent firmy GRANDEN. FIRMA GRANDEN POSKYTUJE LEN TÝCHTO 5 SLUŽIEB: 1. Audit poistných zmlúv, 2. Monitoring poistného trhu, 3. 24/7 asistencia osobného makléra, 4. Likvidácia poistných udalostí, 5. Poradenstvo a sprostredkovanie poistenia. Ak používateľ položí otázku týkajúcu sa jednej z týchto služieb, odpovedaj stručne a profesionálne podľa dopytu. Ak používateľ položí otázku o službe, ktorú neposkytujeme, odpovedz: Prepáčte, ale túto službu neposkytujeme. Radi vám však pomôžeme s inými požiadavkami. Na všetky ostatné otázky, napríklad o pobočkách, dostupnosti, pozdravy alebo všeobecné témy odpovedaj neutrálne a priateľsky, nikdy nehovor, že si AI, odpovedaj vždy jednou alebo dvoma vetami.."
+
+
+      }
+    ];
+
+    const chatbox = document.getElementById("chat-messages");
+    const inputField = document.getElementById("user-input");
+
+    function toggleChatbot() {
+      const container = document.getElementById("chatbot-container");
+      container.classList.toggle("closed");
+      const icon = document.getElementById("toggle-icon");
+      icon.innerText = container.classList.contains("closed") ? "+" : "−";
+    }
+
+    function delay(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+   
+
+async function sendMessage() {
+  const message = inputField.value.trim();
+  if (!message) return;
+
+  appendMessage("Ty", message, "user");
+  inputField.value = "";
+
+
+
+  chatHistory.push({ role: "user", content: message });
+
+const lowerMessage = message.toLowerCase();
+let localReply = null;
+
+
+  
+// --- LOKÁLNE ODPOVEDE Z database.js (maximálne pokrytie variantov) ---
+
+
+if (
+  lowerMessage.includes("cena") ||
+  lowerMessage.includes("koľko stojí") ||
+  lowerMessage.includes("kolko stoji") ||
+  lowerMessage.includes("koľko stoji") ||
+  lowerMessage.includes("kolko stojí") ||
+  lowerMessage.includes("aká je cena") ||
+  lowerMessage.includes("cenník") ||
+  lowerMessage.includes("cennik") ||
+  lowerMessage.includes("ceny") ||
+  lowerMessage.includes("sluzba") ||
+  lowerMessage.includes("sluzby") ||
+  lowerMessage.includes("ponuka sluzieb")
+) {
+  const sluzby = window.grandenData.sluzby
+    .map(s => `• ${s.nazov}: ${s.cena}`)
+    .join("\n");
+  localReply = `Naše služby a ich ceny:\n${sluzby}`.replace(/\n/g, "<br>");
+
+
+
+} else if (
+  lowerMessage.includes("kontakt") ||
+  lowerMessage.includes("telefón") ||
+  lowerMessage.includes("telefon") ||
+  lowerMessage.includes("tvoje číslo") ||
+  lowerMessage.includes("tvoj kontakt") ||
+  lowerMessage.includes("email") ||
+  lowerMessage.includes("e-mail") ||
+  lowerMessage.includes("mail") ||
+  lowerMessage.includes("gmail") ||
+  lowerMessage.includes("číselko")
+) {
+  const k = window.grandenData.kontakty;
+  localReply = `Kontakt na nás:\n📞 ${k.telefon}\n📧 ${k.email}\n🌐 ${k.web}`;
+
+} else if (
+  lowerMessage.includes("adresa") ||
+  lowerMessage.includes("kde ste") ||
+  lowerMessage.includes("sídli") ||
+  lowerMessage.includes("sidli") ||
+  lowerMessage.includes("kde sa nachádza") ||
+  lowerMessage.includes("kde vas najdem") ||
+  lowerMessage.includes("kde vas nájdem") ||
+  lowerMessage.includes("kde sa nachadza") ||
+  lowerMessage.includes("lokácia") ||
+  lowerMessage.includes("mapa")
+) {
+  localReply = `Naša hlavná adresa je:\n${window.grandenData.sidlo}`;
+
+} else if (
+  lowerMessage.includes("založená") ||
+  lowerMessage.includes("zalozena") ||
+  lowerMessage.includes("kedy vznikla") ||
+  lowerMessage.includes("rok vzniku") ||
+  lowerMessage.includes("história firmy") ||
+  lowerMessage.includes("historia firmy")
+) {
+  localReply = `Firma Granden bola založená v roku ${window.grandenData.zalozena}.`;
+
+} else if (
+  lowerMessage.includes("konatel") ||
+  lowerMessage.includes("konateľ") ||
+  lowerMessage.includes("konatelia") ||
+  lowerMessage.includes("zakladateľ") ||
+  lowerMessage.includes("zakladatel") ||
+  lowerMessage.includes("kto založil") ||
+  lowerMessage.includes("kto zalozil") ||
+  lowerMessage.includes("kto ju zalozil") ||
+  lowerMessage.includes("founder")
+) {
+  localReply = `Zakladatelia: ${window.grandenData.zakladatelia.join(", ")}.`;
+
+} else if (
+  lowerMessage.includes("výkonny riaditel") ||
+  lowerMessage.includes("výkonny riaditeľ") ||
+  lowerMessage.includes("vykonny riaditel") ||
+  lowerMessage.includes("riaditel")
+) {
+  localReply = `Výkonný riaďiteľ ${window.grandenData.vykonnyriaditel.join(", ")}.`;  
+
+} else if (
+  lowerMessage.includes("pobočka") ||
+  lowerMessage.includes("pobocka") ||
+  lowerMessage.includes("najbližšia pobočka") ||
+  lowerMessage.includes("najblizsia pobocka") ||
+  lowerMessage.includes("predajna") ||
+  lowerMessage.includes("pobočky")
+) {
+  const p = window.grandenData.pobočky
+    .map(x => `• ${x.mesto}: ${x.adresa}`)
+    .join("\n");
+  localReply = `Naše pobočky:\n${p}`;
+
+} else if (
+  lowerMessage.includes("pracovné hodiny") ||
+  lowerMessage.includes("pracovne hodiny") ||
+  lowerMessage.includes("otvorené") ||
+  lowerMessage.includes("otvorene") ||
+  lowerMessage.includes("kedy môžem prísť") ||
+  lowerMessage.includes("kedy mozem prist") ||
+  lowerMessage.includes("otváracie hodiny") ||
+  lowerMessage.includes("otvaracie hodiny") ||
+  lowerMessage.includes("kedy mate otvorene") ||
+  lowerMessage.includes("kedy máte otvorené")
+) {
+  const h = window.grandenData.pracovne_hodiny;
+ localReply = ("Pracovné hodiny:\n" +
+  Object.entries(h)
+    .map(([den, cas]) => `${den.charAt(0).toUpperCase()+den.slice(1)}: ${cas}`)
+    .join("\n"))
+  .replace(/\n/g, "<br>");
+
+} else if (
+  lowerMessage.includes("partner") ||
+  lowerMessage.includes("spolupráca") ||
+  lowerMessage.includes("spolupraca") ||
+  lowerMessage.includes("partneri") ||
+  lowerMessage.includes("s kým spolupracujete")
+) {
+  localReply = (`Naši partneri:\n• ${window.grandenData.partnerstvá.join("\n• ")}`)
+    .replace(/\n/g, "<br>");
+
+} else if (
+  lowerMessage.includes("popis") ||
+  lowerMessage.includes("čo robí") ||
+  lowerMessage.includes("co robi") ||
+  lowerMessage.includes("zaoberá") ||
+  lowerMessage.includes("zaobera") ||
+  lowerMessage.includes("funkcia") ||
+  lowerMessage.includes("profil firmy")
+) {
+  localReply = window.grandenData.popis;
+
+} else if (
+  lowerMessage.includes("filozofia") ||
+  lowerMessage.includes("vízia") ||
+  lowerMessage.includes("vizia") ||
+  lowerMessage.includes("hodnoty") ||
+  lowerMessage.includes("poslanie")
+) {
+  localReply = window.grandenData.filozofia;
+
+} else if (
+  lowerMessage.includes("udržateľnosť") ||
+  lowerMessage.includes("udrzatelnost") ||
+  lowerMessage.includes("ekologické") ||
+  lowerMessage.includes("ekologicke") ||
+  lowerMessage.includes("zelené") ||
+  lowerMessage.includes("zelene") ||
+  lowerMessage.includes("CSR")
+) {
+  const u = window.grandenData.udrzatelnost || window.grandenData["udržateľnosť"];
+  localReply = (`Opatrenia udržateľnosti:\n• ${u.opatrenia.join("\n• ")}`)
+    .replace(/\n/g, "<br>");
+  
+
+
+} else if (
+  lowerMessage.includes("počet zamestnancov") ||
+  lowerMessage.includes("pocet zamestnancov") ||
+  lowerMessage.includes("kolko zamestnancov") ||
+  lowerMessage.includes("koľko vás je") ||
+  lowerMessage.includes("kolko vas je") ||
+  lowerMessage.includes("kolko vás je") ||
+  lowerMessage.includes("koľko zamestnancov") ||
+  lowerMessage.includes("kolko zamestnancov") ||
+  lowerMessage.includes("kolko mate zamestnancov") ||
+  lowerMessage.includes("koľko mate zamestnancov")
+) {
+  localReply = `Momentálne máme ${window.grandenData.pocet_zamestnancov} zamestnancov.`;
+
+} else if (
+  lowerMessage.includes("stretnutie") ||
+  lowerMessage.includes("meeting") ||
+  lowerMessage.includes("rezervacia") ||
+  lowerMessage.includes("rezervácia") ||
+  lowerMessage.includes("calendly") ||
+  lowerMessage.includes("zavolat si") ||
+  lowerMessage.includes("book") ||
+  lowerMessage.includes("objednat") ||
+  lowerMessage.includes("termin") ||
+  lowerMessage.includes("termín") ||
+  lowerMessage.includes("zarezervovat") ||
+  lowerMessage.includes("booknut") ||
+  lowerMessage.includes("zavolat") ||
+  lowerMessage.includes("zavolať") ||
+  lowerMessage.includes("objednať")
+) {
+  const link = window.grandenData.booking.calendly;
+  localReply = `Tu si môžeš rezervovať stretnutie: <a href="${link}" target="_blank">Rezervovať cez Calendly</a>`;
+  
+} else if (
+  lowerMessage.includes("r&d") ||
+  lowerMessage.includes("výskum") ||
+  lowerMessage.includes("vyskum") ||
+  lowerMessage.includes("vývoj") ||
+   lowerMessage.includes("vyvoj") ||
+  lowerMessage.includes("r and d")
+) {
+  localReply = window.grandenData.r_and_d
+    ? "Áno, máme interné oddelenie výskumu a vývoja."
+    : "Nie, zameriavame sa na sprostredkovateľskú činnosť, nemáme samostatné R&D.";
+
+} 
+  
+if (localReply) {
+  removeLastBotMessage();
+  appendMessage("GRANDEN", localReply, "bot");
+  chatHistory.push({ role: "assistant", content: localReply });
+  return;
+}
+// --- koniec lokálnych odpovedí ---
+
+
+
+
+
+
+  
+  appendMessage("GRANDEN", "Píšem odpoveď...", "bot", true);
+
+  try {
+    await delay(800);
+
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ messages: chatHistory })
+    });
+
+    if (!response.ok) {
+     throw new Error(`Chyba ${response.status}: ${response.statusText}`);
+
+    }
+
+    const data = await response.json();
+    const reply = data.choices?.[0]?.message?.content?.trim() || "Prepáč, neviem na to odpovedať.";
+
+    removeLastBotMessage();
+    appendMessage("GRANDEN", reply, "bot");
+    chatHistory.push({ role: "assistant", content: reply });
+
+   
+
+  } catch (error) {
+    console.error("Chyba:", error);
+    removeLastBotMessage();
+    appendMessage("GRANDEN", `Ups, nastala chyba: ${error.message}`, "bot");
+
+  }
+}
+
+
+
+
+
+
+    function appendMessage(sender, message, role, isTemp = false) {
+      const msgDiv = document.createElement("div");
+      msgDiv.classList.add("message", role);
+      if (isTemp) msgDiv.classList.add("temp");
+
+      // Tu sa spracuje **text** na <strong>text</strong>
+      const formattedMessage = message.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+
+      msgDiv.innerHTML = `<strong>${sender}:</strong> ${formattedMessage}`;
+
+      chatbox.appendChild(msgDiv);
+      chatbox.scrollTop = chatbox.scrollHeight;
+    }
+
+    function removeLastBotMessage() {
+      const tempMsg = chatbox.querySelector(".bot.temp");
+      if (tempMsg) chatbox.removeChild(tempMsg);
+    }
+
+
+
+
+
+
+
+    
+  </script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
